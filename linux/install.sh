@@ -136,7 +136,17 @@ xset -dpms
 openbox &
 
 export ACCESSIBILITY_ENABLED=1
+read -r SCREEN_W SCREEN_H < <(xrandr --current 2>/dev/null | awk '/\*/ {split($1, a, "x"); print a[1], a[2]; exit}')
+ICON_X=$(( ${SCREEN_W:-1920} - 88 ))
+ICON_Y=$(( ${SCREEN_H:-1080} / 2 - 36 ))
 {
+  gsettings set org.onboard.icon-palette in-use true
+  for orientation in landscape portrait; do
+    gsettings set org.onboard.icon-palette.$orientation x "$ICON_X"
+    gsettings set org.onboard.icon-palette.$orientation y "$ICON_Y"
+    gsettings set org.onboard.icon-palette.$orientation width 72
+    gsettings set org.onboard.icon-palette.$orientation height 72
+  done
   gsettings set org.gnome.desktop.interface toolkit-accessibility true
   gsettings set org.onboard.auto-show enabled true
   gsettings set org.onboard.auto-show hide-on-key-press false
