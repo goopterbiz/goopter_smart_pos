@@ -16,19 +16,36 @@ The script asks for a Tailscale auth key, installs everything, validates the res
 RustDesk ID and password once. Reboot when it finishes. The till then starts straight into Goopter
 Smart POS.
 
+## Two installers
+
+| Script | Session | Use for |
+|---|---|---|
+| `install.sh` | Xorg, LightDM, Openbox | Tills without a touch screen. RustDesk works unattended |
+| `install-gnome.sh` | GNOME on Wayland, GDM | Touch-screen tills that need GNOME's on-screen keyboard |
+
+Run the GNOME installer with:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/goopterbiz/goopter_smart_pos/main/linux/install-gnome.sh | sudo bash
+```
+
+Both take the same options, keep the same app, keyring, Tailscale and RustDesk setup, and write to
+the same log. Running one after the other switches the till to that session. The sections below
+describe `install.sh`. The [GNOME installer](#gnome-installer) section lists what differs.
+
 ## Architecture
 
 | Part | How |
 |---|---|
 | Till user | `goopter_pos`, password locked, no sudo, groups `lp`, `dialout`, `audio`, `video` |
-| Display | GDM auto-login into the standard GNOME session on Wayland. An autostart entry runs the kiosk loop. GNOME's built-in on-screen keyboard appears on touch input in a text field. Lock screen, idle blanking, notification banners, hot corners and the Super key overview are off. Ubuntu Server gets `ubuntu-desktop-minimal` |
+| Display | Xorg with LightDM auto-login into a dedicated `goopter-pos` session running Openbox. No GNOME desktop. RustDesk needs X11 for unattended access, and Ubuntu 26.04 GNOME is Wayland only |
 | App | The latest `desktop/v.*` release of this repo, installed as `/home/goopter_pos/Applications/GoopterSmartPOS.AppImage` after its SHA-512 is checked against `latest-linux.yml`. The file belongs to `goopter_pos`, so the app updates itself without root. The app always opens in kiosk mode |
 | Crash restart | `/usr/local/bin/goopter-pos-session` starts the app again 2 s after it exits, or 10 s after an exit within 30 s of starting. It waits while another instance runs, so the app's own "Restart and install" does not start a second copy |
-| Screen and power | GNOME lock, screen saver, idle blanking and dimming off. Sleep, suspend and hibernate masked. Lid and idle actions ignored |
+| Screen and power | Screen saver, blanking and DPMS off. Sleep, suspend and hibernate masked. Lid and idle actions ignored |
 | Terminal sign-in key | Stored in an unlocked `login` keyring with an empty password, so it opens without anyone typing at boot. Anyone who can read `goopter_pos` files can read that key |
 | Electron sandbox | AppArmor profile `goopter-smart-pos` allows user namespaces for the AppImage binary |
 | Remote shell | Tailscale with Tailscale SSH. No local admin account and no OpenSSH server |
-| Remote desktop | RustDesk on the public relay, system service, random 16-character password per till. On Wayland, GNOME may ask someone at the till to allow screen sharing before RustDesk can show the screen |
+| Remote desktop | RustDesk on the public relay, system service, random 16-character password per till |
 | Printing | CUPS installed. USB printers are added by support over Tailscale SSH (`lpadmin`) |
 
 ## Options
@@ -123,21 +140,36 @@ It stops the kiosk session and every `goopter_pos` process, including Goopter Sm
 
 Tailscale, RustDesk, the `goopter_pos` user and the system settings stay, so it is safe to run over
 Tailscale SSH. The till must be enrolled again with a new terminal code. Until the installer runs
-and the till reboots, the screen shows the text console.
+and the till reboots, the screen shows the text console. On a GNOME till, run `install-gnome.sh`
+instead of the second command.
+
+## GNOME installer
+
+`install-gnome.sh` differs from `install.sh` only in the session:
+
+| Part | How |
+|---|---|
+| Display | GDM auto-login into the standard GNOME session on Wayland. An autostart entry runs the same kiosk loop. GNOME's screen keyboard is on and opens on touch input in a text field. Lock screen, idle blanking, notification banners, hot corners and the Super key overview are off. Ubuntu Server gets `ubuntu-desktop-minimal` |
+| Screen and power | GNOME lock, screen saver, idle blanking and dimming off. Sleep, suspend and hibernate masked |
+| Remote desktop | GNOME may ask someone at the till to allow screen sharing before RustDesk can show the screen |
+| Black screen or login screen after reboot | `systemctl status gdm`, `cat /etc/gdm3/custom.conf`, `journalctl -b -u gdm` |
+| Restart the kiosk session | `sudo systemctl restart gdm` |
+
+The USB autoinstall runs `install.sh`.
 
 ## Troubleshooting
 
 | Symptom | Check |
 |---|---|
 | Installer stopped | `sudo less /var/log/goopter-pos-install.log`. The last `ERROR` line names the failed line. Fix the cause and run the command again |
-| Black screen or login screen after reboot | `systemctl status gdm`, `cat /etc/gdm3/custom.conf`, `journalctl -b -u gdm` |
+| Black screen or login screen after reboot | `systemctl status lightdm`, `cat /etc/lightdm/lightdm.conf.d/50-goopter-pos.conf`, `/var/log/lightdm/lightdm.log` |
 | App keeps restarting | `/home/goopter_pos/.local/state/goopter-pos-session.log` |
 | App crashes at start with a sandbox error | `sudo aa-status | grep goopter`. Reload with `sudo apparmor_parser -r /etc/apparmor.d/goopter-smart-pos` |
 | Terminal sign-in says the device is not secure | The keyring is locked or missing. `ls -l /home/goopter_pos/.local/share/keyrings/`. `login.keyring` must be the unencrypted file this script wrote |
 | Wrong app version | The app updates itself. To force the latest: `sudo APP_REINSTALL=true bash /usr/local/sbin/goopter-pos-install`, or the curl command with `sudo APP_REINSTALL=true bash` |
 | Till not in Tailscale | `tailscale status`. Rejoin with `sudo tailscale up --ssh --auth-key=<key>` |
 | RustDesk offline | `systemctl status rustdesk`, `rustdesk --get-id` |
-| Need to use the till directly | Support connects over Tailscale SSH. `sudo systemctl restart gdm` restarts the kiosk session |
+| Need to use the till directly | Support connects over Tailscale SSH. `sudo systemctl restart lightdm` restarts the kiosk session |
 
 ## Testing status
 
