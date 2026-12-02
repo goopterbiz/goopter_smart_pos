@@ -36,6 +36,12 @@ Run the GNOME installer with:
 curl -fsSL https://raw.githubusercontent.com/goopterbiz/goopter_smart_pos/main/linux/install-gnome.sh | sudo bash
 ```
 
+Without curl:
+
+```sh
+wget -qO- https://raw.githubusercontent.com/goopterbiz/goopter_smart_pos/main/linux/install-gnome.sh | sudo bash
+```
+
 Both take the same options, keep the same app, keyring, Tailscale and RustDesk setup, and write to
 the same log. Running one after the other switches the till to that session. The sections below
 describe `install.sh`. The [GNOME installer](#gnome-installer) section lists what differs.
