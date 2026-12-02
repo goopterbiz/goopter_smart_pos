@@ -71,12 +71,16 @@ configure_tailscale_repo() {
 install_packages() {
   log "Installing system packages"
   export DEBIAN_FRONTEND=noninteractive
-  echo "lightdm shared/default-x-display-manager select lightdm" | debconf-set-selections
+  echo "gdm3 shared/default-x-display-manager select gdm3" | debconf-set-selections
   configure_tailscale_repo
   apt-get update -q
+  if ! dpkg-query -W -f='${Status}' gnome-shell 2>/dev/null | grep -q 'install ok installed'; then
+    log "Installing the GNOME desktop (ubuntu-desktop-minimal)"
+    apt-get install -y -q ubuntu-desktop-minimal
+  fi
   apt-get install -y -q --no-install-recommends \
     ca-certificates curl jq openssl apparmor tailscale \
-    xserver-xorg x11-xserver-utils lightdm lightdm-gtk-greeter openbox \
+    gdm3 gnome-shell gnome-session \
     dbus-user-session dbus-x11 gnome-keyring libsecret-1-0 \
     libfuse2t64 libnss3 libgtk-3-0t64 libasound2t64 libgbm1 libxss1 libxtst6 libnotify4 xdg-utils \
     cups cups-client \
@@ -97,23 +101,30 @@ configure_user() {
 }
 
 configure_display() {
-  log "Configuring LightDM auto-login into the kiosk session"
-  install -d /etc/lightdm/lightdm.conf.d
-  cat >/etc/lightdm/lightdm.conf.d/50-goopter-pos.conf <<EOF
-[Seat:*]
-autologin-user=$POS_USER
-autologin-user-timeout=0
-autologin-session=goopter-pos
-user-session=goopter-pos
-greeter-session=lightdm-gtk-greeter
-xserver-command=X -s 0 -dpms
+  log "Configuring GDM auto-login into a GNOME session that starts the kiosk"
+  local session=gnome
+  [[ -f /usr/share/wayland-sessions/ubuntu.desktop ]] && session=ubuntu
+
+  install -d /etc/gdm3
+  cat >/etc/gdm3/custom.conf <<EOF
+[daemon]
+AutomaticLoginEnable=true
+AutomaticLogin=$POS_USER
+
+[security]
+
+[xdmcp]
+
+[chooser]
+
+[debug]
 EOF
 
-  cat >/usr/share/xsessions/goopter-pos.desktop <<EOF
-[Desktop Entry]
-Name=Goopter Smart POS
-Exec=$SESSION_BIN
-Type=Application
+  install -d /var/lib/AccountsService/users
+  cat >"/var/lib/AccountsService/users/$POS_USER" <<EOF
+[User]
+Session=$session
+SystemAccount=false
 EOF
 
   cat >"$SESSION_BIN" <<'EOF'
@@ -122,17 +133,18 @@ APP="$HOME/Applications/GoopterSmartPOS.AppImage"
 LOG="$HOME/.local/state/goopter-pos-session.log"
 mkdir -p "$(dirname "$LOG")"
 
-export XDG_CURRENT_DESKTOP=GNOME
-if [[ -z "${DBUS_SESSION_BUS_ADDRESS:-}" && -S "/run/user/$(id -u)/bus" ]]; then
-  export DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"
-fi
-eval "$(gnome-keyring-daemon --start --components=secrets 2>/dev/null)"
-export GNOME_KEYRING_CONTROL
-
-xset s off
-xset s noblank
-xset -dpms
-openbox &
+{
+  gsettings set org.gnome.desktop.screensaver lock-enabled false
+  gsettings set org.gnome.desktop.screensaver idle-activation-enabled false
+  gsettings set org.gnome.desktop.session idle-delay 0
+  gsettings set org.gnome.desktop.lockdown disable-lock-screen true
+  gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-ac-type nothing
+  gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-battery-type nothing
+  gsettings set org.gnome.settings-daemon.plugins.power idle-dim false
+  gsettings set org.gnome.desktop.notifications show-banners false
+  gsettings set org.gnome.desktop.interface enable-hot-corners false
+  gsettings set org.gnome.mutter overlay-key ''
+} >>"$LOG" 2>&1
 
 while true; do
   while pgrep -u "$(id -u)" -f '/goopter-smart-pos( |$)' >/dev/null; do sleep 2; done
@@ -145,20 +157,26 @@ done
 EOF
   chmod 0755 "$SESSION_BIN"
 
-  install -d -o "$POS_USER" -g "$POS_USER" "$POS_HOME/.config" "$POS_HOME/.config/openbox"
-  cat >"$POS_HOME/.config/openbox/menu.xml" <<'EOF'
-<?xml version="1.0" encoding="UTF-8"?>
-<openbox_menu xmlns="http://openbox.org/3.4/menu">
-  <menu id="root-menu" label=""></menu>
-</openbox_menu>
+  install -d -o "$POS_USER" -g "$POS_USER" "$POS_HOME/.config" "$POS_HOME/.config/autostart"
+  cat >"$POS_HOME/.config/autostart/goopter-pos.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Goopter Smart POS
+Exec=$SESSION_BIN
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
 EOF
-  chown "$POS_USER:$POS_USER" "$POS_HOME/.config/openbox/menu.xml"
+  echo yes >"$POS_HOME/.config/gnome-initial-setup-done"
+  chown "$POS_USER:$POS_USER" "$POS_HOME/.config/autostart/goopter-pos.desktop" "$POS_HOME/.config/gnome-initial-setup-done"
 
-  echo /usr/sbin/lightdm >/etc/X11/default-display-manager
-  if systemctl list-unit-files gdm3.service >/dev/null 2>&1; then
-    systemctl disable gdm3.service >/dev/null 2>&1 || true
+  rm -f /etc/lightdm/lightdm.conf.d/50-goopter-pos.conf /usr/share/xsessions/goopter-pos.desktop
+  rm -rf "$POS_HOME/.config/openbox"
+
+  echo /usr/sbin/gdm3 >/etc/X11/default-display-manager
+  if systemctl list-unit-files lightdm.service >/dev/null 2>&1; then
+    systemctl disable lightdm.service >/dev/null 2>&1 || true
   fi
-  systemctl enable --force lightdm.service
+  systemctl enable --force gdm.service
   systemctl set-default graphical.target
 }
 
@@ -359,7 +377,7 @@ validate() {
     if "$@" >/dev/null 2>&1; then log "PASS  $name"; else log "WARN  $name"; fi
   }
   not_sudo() { ! id -nG "$POS_USER" | tr ' ' '\n' | grep -qx sudo; }
-  lightdm_default() { [[ "$(cat /etc/X11/default-display-manager)" == /usr/sbin/lightdm ]] && systemctl is-enabled lightdm.service; }
+  gdm_default() { [[ "$(cat /etc/X11/default-display-manager)" == /usr/sbin/gdm3 ]] && systemctl is-enabled gdm.service; }
   app_ready() { [[ -x "$APP_PATH" && "$(stat -c %U "$APP_PATH")" == "$POS_USER" ]]; }
   sleep_masked() { [[ "$(systemctl is-enabled sleep.target 2>/dev/null)" == masked ]]; }
   apparmor_ok() { ! aa-enabled -q 2>/dev/null || grep -qx 'goopter-smart-pos (unconfined)' /sys/kernel/security/apparmor/profiles; }
@@ -369,9 +387,9 @@ validate() {
 
   check "user $POS_USER exists" id "$POS_USER"
   check "user $POS_USER has no sudo" not_sudo
-  check "LightDM is the display manager" lightdm_default
-  check "kiosk session is installed" test -x "$SESSION_BIN" -a -f /usr/share/xsessions/goopter-pos.desktop
-  check "auto-login is configured" grep -q "autologin-user=$POS_USER" /etc/lightdm/lightdm.conf.d/50-goopter-pos.conf
+  check "GDM is the display manager" gdm_default
+  check "kiosk autostart is installed" test -x "$SESSION_BIN" -a -f "$POS_HOME/.config/autostart/goopter-pos.desktop"
+  check "auto-login is configured" grep -qx "AutomaticLogin=$POS_USER" /etc/gdm3/custom.conf
   check "login keyring exists" test -f "$POS_HOME/.local/share/keyrings/login.keyring"
   check "sleep is disabled" sleep_masked
   check "Goopter Smart POS AppImage is installed" app_ready
