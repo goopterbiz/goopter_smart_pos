@@ -78,6 +78,7 @@ install_packages() {
     ca-certificates curl jq openssl apparmor tailscale \
     xserver-xorg x11-xserver-utils lightdm lightdm-gtk-greeter openbox \
     dbus-user-session dbus-x11 gnome-keyring libsecret-1-0 \
+    onboard at-spi2-core dconf-gsettings-backend gsettings-desktop-schemas \
     libfuse2t64 libnss3 libgtk-3-0t64 libasound2t64 libgbm1 libxss1 libxtst6 libnotify4 xdg-utils \
     cups cups-client \
     fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji
@@ -134,11 +135,24 @@ xset s noblank
 xset -dpms
 openbox &
 
+export ACCESSIBILITY_ENABLED=1
+{
+  gsettings set org.gnome.desktop.interface toolkit-accessibility true
+  gsettings set org.onboard.auto-show enabled true
+  gsettings set org.onboard show-status-icon false
+  gsettings set org.onboard start-minimized true
+  gsettings set org.onboard.window docking-enabled true
+  gsettings set org.onboard.window docking-edge bottom
+  gsettings set org.onboard.window force-to-top true
+  gsettings set org.onboard.window.landscape dock-expand true
+} >>"$LOG" 2>&1
+onboard >>"$LOG" 2>&1 &
+
 while true; do
   while pgrep -u "$(id -u)" -f '/goopter-smart-pos( |$)' >/dev/null; do sleep 2; done
   started=$(date +%s)
   echo "$(date -Is) starting Goopter Smart POS" >>"$LOG"
-  "$APP" --password-store=gnome-libsecret >>"$LOG" 2>&1
+  "$APP" --password-store=gnome-libsecret --force-renderer-accessibility >>"$LOG" 2>&1
   echo "$(date -Is) Goopter Smart POS exited with code $?" >>"$LOG"
   if (( $(date +%s) - started < 30 )); then sleep 10; else sleep 2; fi
 done
@@ -371,6 +385,7 @@ validate() {
   check "user $POS_USER has no sudo" not_sudo
   check "LightDM is the display manager" lightdm_default
   check "kiosk session is installed" test -x "$SESSION_BIN" -a -f /usr/share/xsessions/goopter-pos.desktop
+  check "on-screen keyboard is installed" command -v onboard
   check "auto-login is configured" grep -q "autologin-user=$POS_USER" /etc/lightdm/lightdm.conf.d/50-goopter-pos.conf
   check "login keyring exists" test -f "$POS_HOME/.local/share/keyrings/login.keyring"
   check "sleep is disabled" sleep_masked
