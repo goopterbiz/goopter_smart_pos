@@ -139,6 +139,8 @@ export ACCESSIBILITY_ENABLED=1
 {
   gsettings set org.gnome.desktop.interface toolkit-accessibility true
   gsettings set org.onboard.auto-show enabled true
+  gsettings set org.onboard.auto-show hide-on-key-press false
+  gsettings set org.onboard.auto-show tablet-mode-detection-enabled false
   gsettings set org.onboard show-status-icon false
   gsettings set org.onboard start-minimized true
   gsettings set org.onboard.window docking-enabled true
