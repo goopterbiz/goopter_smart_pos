@@ -23,6 +23,23 @@ The script asks for a Tailscale auth key, installs everything, validates the res
 RustDesk ID and password once. Reboot when it finishes. The till then starts straight into Goopter
 Smart POS.
 
+## Two installers
+
+| Script | Session | Use for |
+|---|---|---|
+| `install.sh` | Xorg, LightDM, Openbox | Tills without a touch screen. RustDesk works unattended |
+| `install-gnome.sh` | GNOME on Wayland, GDM | Touch-screen tills that need GNOME's on-screen keyboard |
+
+Run the GNOME installer with:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/goopterbiz/goopter_smart_pos/main/linux/install-gnome.sh | sudo bash
+```
+
+Both take the same options, keep the same app, keyring, Tailscale and RustDesk setup, and write to
+the same log. Running one after the other switches the till to that session. The sections below
+describe `install.sh`. The [GNOME installer](#gnome-installer) section lists what differs.
+
 ## Architecture
 
 | Part | How |
@@ -136,7 +153,22 @@ It stops the kiosk session and every `goopter_pos` process, including Goopter Sm
 
 Tailscale, RustDesk, the `goopter_pos` user and the system settings stay, so it is safe to run over
 Tailscale SSH. The till must be enrolled again with a new terminal code. Until the installer runs
-and the till reboots, the screen shows the text console.
+and the till reboots, the screen shows the text console. On a GNOME till, run `install-gnome.sh`
+instead of the second command.
+
+## GNOME installer
+
+`install-gnome.sh` differs from `install.sh` only in the session:
+
+| Part | How |
+|---|---|
+| Display | GDM auto-login into the standard GNOME session on Wayland. An autostart entry runs the same kiosk loop. GNOME's screen keyboard is on and opens on touch input in a text field. Lock screen, idle blanking, notification banners, hot corners and the Super key overview are off. Ubuntu Server gets `ubuntu-desktop-minimal` |
+| Screen and power | GNOME lock, screen saver, idle blanking and dimming off. Sleep, suspend and hibernate masked |
+| Remote desktop | GNOME may ask someone at the till to allow screen sharing before RustDesk can show the screen |
+| Black screen or login screen after reboot | `systemctl status gdm`, `cat /etc/gdm3/custom.conf`, `journalctl -b -u gdm` |
+| Restart the kiosk session | `sudo systemctl restart gdm` |
+
+The USB autoinstall runs `install.sh`.
 
 ## Troubleshooting
 

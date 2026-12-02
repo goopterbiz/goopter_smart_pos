@@ -20,8 +20,8 @@ on_error() {
 
 stop_app() {
   log "Stopping Goopter Smart POS"
-  if systemctl is-active --quiet lightdm.service; then
-    systemctl stop lightdm.service
+  if systemctl is-active --quiet display-manager.service; then
+    systemctl stop display-manager.service
   fi
   id "$POS_USER" >/dev/null 2>&1 || return 0
   loginctl terminate-user "$POS_USER" 2>/dev/null || true
