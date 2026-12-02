@@ -51,6 +51,11 @@ preflight() {
     fail "GOOPTER_STORE must be the store subdomain, for example 'mystore' for mystore.goopter.com"
   fi
   [[ "$VERSION_ID" == 26.04 ]] || log "WARNING: tested on Ubuntu 26.04, this is $VERSION_ID"
+  if ! command -v curl >/dev/null; then
+    log "Installing curl"
+    DEBIAN_FRONTEND=noninteractive apt-get update -q
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends curl ca-certificates
+  fi
   curl -fsS --max-time 15 -o /dev/null https://api.github.com || fail "no Internet access to api.github.com"
   mkdir -p "$STATE_DIR"
   WORK_DIR=$(mktemp -d)

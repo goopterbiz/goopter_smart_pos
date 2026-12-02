@@ -6,6 +6,13 @@ Prepares an Ubuntu 26.04 LTS x86_64 computer as a Goopter Smart POS till with on
 curl -fsSL https://install.goopter.com/linux | sudo bash
 ```
 
+Ubuntu Desktop does not include curl. If the command says `curl: command not found`, use `wget`, which
+Ubuntu Desktop includes. The installer then installs curl itself:
+
+```sh
+wget -qO- https://install.goopter.com/linux | sudo bash
+```
+
 If `install.goopter.com` is unreachable, use the GitHub address directly:
 
 ```sh
@@ -116,6 +123,9 @@ curl -fsSL https://install.goopter.com/reset | sudo bash
 curl -fsSL https://install.goopter.com/linux | sudo bash
 sudo reboot
 ```
+
+Without curl, use `wget -qO- https://install.goopter.com/reset | sudo bash` and
+`wget -qO- https://install.goopter.com/linux | sudo bash` instead.
 
 It stops the kiosk session and every `goopter_pos` process, including Goopter Smart POS, then removes:
 
