@@ -144,13 +144,14 @@ mkdir -p "$(dirname "$LOG")"
   gsettings set org.gnome.desktop.notifications show-banners false
   gsettings set org.gnome.desktop.interface enable-hot-corners false
   gsettings set org.gnome.mutter overlay-key ''
+  gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled true
 } >>"$LOG" 2>&1
 
 while true; do
   while pgrep -u "$(id -u)" -f '/goopter-smart-pos( |$)' >/dev/null; do sleep 2; done
   started=$(date +%s)
   echo "$(date -Is) starting Goopter Smart POS" >>"$LOG"
-  "$APP" --password-store=gnome-libsecret >>"$LOG" 2>&1
+  "$APP" --password-store=gnome-libsecret --enable-wayland-ime --wayland-text-input-version=3 >>"$LOG" 2>&1
   echo "$(date -Is) Goopter Smart POS exited with code $?" >>"$LOG"
   if (( $(date +%s) - started < 30 )); then sleep 10; else sleep 2; fi
 done
