@@ -33,13 +33,19 @@ Smart POS.
 Run the GNOME installer with:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/goopterbiz/goopter_smart_pos/main/linux/install-gnome.sh | sudo bash
+curl -fsSL https://install.goopter.com/gnome | sudo bash
 ```
 
 Without curl:
 
 ```sh
-wget -qO- https://raw.githubusercontent.com/goopterbiz/goopter_smart_pos/main/linux/install-gnome.sh | sudo bash
+wget -qO- https://install.goopter.com/gnome | sudo bash
+```
+
+If `install.goopter.com` is unreachable, use the GitHub address directly:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/goopterbiz/goopter_smart_pos/main/linux/install-gnome.sh | sudo bash
 ```
 
 Both take the same options, keep the same app, keyring, Tailscale and RustDesk setup, and write to
@@ -159,8 +165,8 @@ It stops the kiosk session and every `goopter_pos` process, including Goopter Sm
 
 Tailscale, RustDesk, the `goopter_pos` user and the system settings stay, so it is safe to run over
 Tailscale SSH. The till must be enrolled again with a new terminal code. Until the installer runs
-and the till reboots, the screen shows the text console. On a GNOME till, run `install-gnome.sh`
-instead of the second command.
+and the till reboots, the screen shows the text console. On a GNOME till, use
+`https://install.goopter.com/gnome` instead of `https://install.goopter.com/linux`.
 
 ## GNOME installer
 
