@@ -78,7 +78,7 @@ install_packages() {
     ca-certificates curl jq openssl apparmor tailscale \
     xserver-xorg x11-xserver-utils lightdm lightdm-gtk-greeter openbox \
     dbus-user-session dbus-x11 gnome-keyring libsecret-1-0 \
-    onboard at-spi2-core dconf-gsettings-backend gsettings-desktop-schemas \
+    onboard onboard-data gir1.2-atspi-2.0 at-spi2-core dconf-gsettings-backend gsettings-desktop-schemas \
     libfuse2t64 libnss3 libgtk-3-0t64 libasound2t64 libgbm1 libxss1 libxtst6 libnotify4 xdg-utils \
     cups cups-client \
     fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji
